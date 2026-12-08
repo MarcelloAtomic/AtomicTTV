@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         AtomicTTV
 // @namespace    https://github.com/MarcelloAtomic/AtomicTTV
-// @version      1.0.3
+// @version      1.0.4
 // @description  AtomicTTV: experimental Twitch stream ad filtering with playback recovery
 // @updateURL    https://raw.githubusercontent.com/MarcelloAtomic/AtomicTTV/master/atomicttv/atomicttv.user.js
 // @downloadURL  https://raw.githubusercontent.com/MarcelloAtomic/AtomicTTV/master/atomicttv/atomicttv.user.js
@@ -12,7 +12,7 @@
 // @grant        none
 // ==/UserScript==
 
-// AtomicTTV 1.0.3 - based on scamorza/TwitchAdBlock 2.2.3 (upstream SHA a1453021869b43870e30fac4c384d09b60bef435)
+// AtomicTTV 1.0.4 - based on scamorza/TwitchAdBlock 2.2.3 (upstream SHA a1453021869b43870e30fac4c384d09b60bef435)
 // Original algorithm and historical contributions: pixeltris/TwitchAdSolutions (MIT).
 // See LICENSE and THIRD_PARTY_NOTICES.md. This script is not endorsed by Twitch.
 
@@ -130,7 +130,7 @@
     };
 
     const LEVELS = { debug: 10, info: 20, warn: 30, off: 99 };
-    const VERSION = '1.0.3';
+    const VERSION = '1.0.4';
     const seenOnce = new Map();
 
     function log(level, message) {
@@ -217,21 +217,32 @@
         define('hidden', false);
         define(/Firefox/.test(navigator.userAgent) ? 'mozHidden' : 'webkitHidden', false);
 
+        // A return consumes this snapshot even if no resume was needed. A later
+        // focus event or a different media element must not inherit stale playback intent.
+        const rememberPlayback = () => {
+            const video = document.getElementsByTagName('video')[0];
+            Visibility.resumeCandidate = video && !video.paused && !video.ended ? video : null;
+        };
+        const finishReturn = () => {
+            const previous = Visibility.resumeCandidate;
+            Visibility.resumeCandidate = null;
+            const video = document.getElementsByTagName('video')[0];
+            if (!Config.ResumeOnFocus || !video || previous !== video || !video.paused || video.ended) {
+                return;
+            }
+            const found = getPlayer();
+            playPlayer(found?.video === video ? found.player : video, 'window focus');
+            verifyResumed(true);
+        };
+
         const swallow = (e) => {
             // We run first and see the real event before swallowing it -- the only chance to
             // notice the window going away or coming back.
             const reallyHidden = Visibility.isReallyHidden();
-            const video = document.getElementsByTagName('video')[0];
             if (reallyHidden) {
-                Visibility.wasPlaying = !!(video && !video.paused && !video.ended);
-            } else if (Config.ResumeOnFocus && Visibility.wasPlaying && video && video.paused && !video.ended) {
-                // With document.hidden forced false, onSinkStop reaches a local pause() in the
-                // branch that emits nothing, so RecoverBlockedPlayback never hears about it.
-                Visibility.wasPlaying = false;
-                log('debug', 'window came back with the stream paused, resuming');
-                const found = getPlayer();
-                playPlayer(found ? found.player : video, 'window focus');
-                verifyResumed(true);
+                rememberPlayback();
+            } else {
+                finishReturn();
             }
             // A stream opened straight into a background tab needs the first real visibilitychange
             // to reach Twitch or the video never starts. Unprefixed only: all three aliases share
@@ -250,30 +261,17 @@
         });
         // Backstop: minimising does not reliably produce a visibilitychange on every platform.
         window.addEventListener('focus', () => {
-            if (!Config.ResumeOnFocus) {
-                return;
-            }
-            const video = document.getElementsByTagName('video')[0];
-            if (Visibility.wasPlaying && video && video.paused && !video.ended) {
-                Visibility.wasPlaying = false;
-                log('debug', 'window focused with the stream paused, resuming');
-                const found = getPlayer();
-                playPlayer(found ? found.player : video, 'window focus');
-                verifyResumed(true);
+            if (!Visibility.isReallyHidden()) {
+                finishReturn();
             }
         });
-        window.addEventListener('blur', () => {
-            const video = document.getElementsByTagName('video')[0];
-            if (video && !video.paused && !video.ended) {
-                Visibility.wasPlaying = true;
-            }
-        });
+        window.addEventListener('blur', rememberPlayback);
         Visibility.installed = true;
     }
 
     const Visibility = {
         installed: false,
-        wasPlaying: false,
+        resumeCandidate: null,
         isReallyHidden: () => false,
         allowNextVisibilityChange: false
     };

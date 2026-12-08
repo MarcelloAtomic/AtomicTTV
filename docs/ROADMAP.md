@@ -36,6 +36,13 @@
 - [x] Include installation directions in the Chromium package and test the packaged files.
 - [ ] Verify playback and ad breaks in an installed browser; the filtering logic is unchanged.
 
+## Player focus (AtomicTTV 1.0.4)
+
+- [x] Consume return-to-window playback state once, even when the video was already playing.
+- [x] Keep a paused replacement video paused rather than replaying an old player's state.
+- [x] Reproduce the two regressions and check the same-video recovery path in both distributions.
+- [ ] Verify manual pause on a live Twitch tab in an installed browser.
+
 ## Functional testing – NOT YET VERIFIED
 
 These require interactive playback and cannot be certified by GitHub CI:
