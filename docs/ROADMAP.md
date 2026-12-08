@@ -29,6 +29,13 @@
 - [x] Document resource reload and distinguish a matching logger entry from successful startup.
 - [ ] Verify the corrected resource in the user's installed uBO and test real Twitch ads.
 
+## Diagnostics and distribution (AtomicTTV 1.0.3)
+
+- [x] Add an allowlisted, shareable diagnostic report without session identifiers or stream URLs.
+- [x] Omit request details from selected warnings that could otherwise print signed URLs or server errors.
+- [x] Include installation directions in the Chromium package and test the packaged files.
+- [ ] Verify playback and ad breaks in an installed browser; the filtering logic is unchanged.
+
 ## Functional testing – NOT YET VERIFIED
 
 These require interactive playback and cannot be certified by GitHub CI:

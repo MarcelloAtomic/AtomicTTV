@@ -23,7 +23,7 @@ AtomicTTV is currently an experimental fork. The objective is reliable player be
 - Exact AtomicTTV commit/version, other Twitch extensions enabled
 - Live or VOD, quality, codec (AVC/HEVC), low-latency mode
 - Preroll or midroll, stream symptoms, reproduction steps
-- Sanitized logs: redact cookies, authorization headers, signatures and access tokens
+- Use the [shareable diagnostic report](docs/UBLOCK.md#diagnosebericht-teilen) first. Do not attach full console or network logs.
 
 ## Release policy
 

@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         AtomicTTV
 // @namespace    https://github.com/MarcelloAtomic/AtomicTTV
-// @version      1.0.2
+// @version      1.0.3
 // @description  AtomicTTV: experimental Twitch stream ad filtering with playback recovery
 // @updateURL    https://raw.githubusercontent.com/MarcelloAtomic/AtomicTTV/master/atomicttv/atomicttv.user.js
 // @downloadURL  https://raw.githubusercontent.com/MarcelloAtomic/AtomicTTV/master/atomicttv/atomicttv.user.js
@@ -12,7 +12,7 @@
 // @grant        none
 // ==/UserScript==
 
-// AtomicTTV 1.0.2 - based on scamorza/TwitchAdBlock 2.2.3 (upstream SHA a1453021869b43870e30fac4c384d09b60bef435)
+// AtomicTTV 1.0.3 - based on scamorza/TwitchAdBlock 2.2.3 (upstream SHA a1453021869b43870e30fac4c384d09b60bef435)
 // Original algorithm and historical contributions: pixeltris/TwitchAdSolutions (MIT).
 // See LICENSE and THIRD_PARTY_NOTICES.md. This script is not endorsed by Twitch.
 
@@ -130,7 +130,7 @@
     };
 
     const LEVELS = { debug: 10, info: 20, warn: 30, off: 99 };
-    const VERSION = (typeof GM_info !== 'undefined' && GM_info?.script?.version) || '1.0.2';
+    const VERSION = '1.0.3';
     const seenOnce = new Map();
 
     function log(level, message) {
@@ -1462,7 +1462,7 @@
                     }
                 }
             } catch (err) {
-                log('warn', 'fetch hook error, passing the request through untouched: ' + err);
+                log('warn', 'fetch hook error, passing the request through untouched');
             }
             return realFetch.apply(this, arguments);
         };
@@ -1614,7 +1614,7 @@
                     status: 200, headers: { 'Content-Type': 'application/json' }
                 });
             }).catch((err) => {
-                log('warn', 'splicing the picture-by-picture batch failed, sending it untouched: ' + err);
+                log('warn', 'splicing the picture-by-picture batch failed, sending it untouched');
                 return realFetch('https://gql.twitch.tv/gql', init);
             });
         }
@@ -1910,7 +1910,7 @@ function workerSleep(ms) { return new Promise(function (resolve) { setTimeout(re
 function onMasterPlaylist(url, text, realFetch) {
     var match = new URL(url).pathname.match(/([^\\/]+)(?=\\.\\w+$)/);
     if (!match) {
-        wlog('warn', 'could not read a channel name from ' + url);
+        wlog('warn', 'could not read a channel name from playlist URL (address omitted)');
         return text;
     }
     var channel = match[0];
@@ -2698,7 +2698,7 @@ function loadTwitchWorker(url) {
         self.importScripts(url);
         return;
     } catch (err) {
-        wlog('debug', 'importScripts failed (' + err + '), falling back to XHR');
+        wlog('debug', 'importScripts failed, falling back to XHR (address omitted)');
     }
     var request = new XMLHttpRequest();
     request.open('GET', url, false);
@@ -2890,6 +2890,29 @@ installFetchHook();
                     reallyHidden: Visibility.isReallyHidden()
                 },
                 workers: State.workers.length
+            };
+        },
+        // A small report intended for sharing. Do not copy the full status, logs, URL,
+        // subscription status, browser storage, or Twitch-provided strings into it.
+        diagnostics() {
+            return {
+                schema: 1,
+                version: VERSION,
+                playerFound: Boolean(getPlayer()?.player),
+                workers: State.workers.length,
+                layers: {
+                    adManagerDeclined: AdManager.applied === true,
+                    adManagerAttempts: AdManager.attempts,
+                    adManagerRecoveries: AdManager.recoveries
+                },
+                counters: {
+                    breaks: State.counters.breaks,
+                    reloads: State.counters.reloads,
+                    backupFailures: State.counters.backupFailures,
+                    recoveries: State.counters.recoveries,
+                    deadPlayers: State.counters.deadPlayers,
+                    continuityBreaks: State.counters.continuityBreaks
+                }
             };
         },
         // The last 90 seconds of overlay-ad sampling. Call it right after seeing one and the

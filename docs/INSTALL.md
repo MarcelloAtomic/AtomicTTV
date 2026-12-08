@@ -6,8 +6,8 @@
 
 Falls du uBlock Origin nicht nutzen möchtest:
 
-1. Öffne die [GitHub-Actions-Übersicht](https://github.com/MarcelloAtomic/AtomicTTV/actions/workflows/checks.yml) und wähle einen erfolgreichen Lauf.
-2. Lade unter **Artifacts** `AtomicTTV-Chromium-1.0.2` herunter und entpacke das Archiv sowie die darin enthaltene ZIP-Datei.
+1. Öffne die [GitHub-Actions-Übersicht](https://github.com/MarcelloAtomic/AtomicTTV/actions/workflows/checks.yml) und wähle den neuesten erfolgreichen Lauf auf dem Branch **master**.
+2. Lade unter **Artifacts** das Paket `AtomicTTV-Chromium-<Version>` herunter (GitHub-Anmeldung nötig). Entpacke zuerst das GitHub-Archiv und dann die darin enthaltene AtomicTTV-ZIP. Die ZIP enthält auch eine kurze `INSTALL.txt`.
 3. Öffne `brave://extensions`, aktiviere den Entwicklermodus und klicke auf **Entpackte Erweiterung laden**.
 4. Wähle den Ordner aus, der die Datei `manifest.json` enthält. Lade Twitch neu.
 

@@ -5,6 +5,7 @@ import { Script, runInNewContext } from 'node:vm';
 import { readUblockScriptlet } from '../scripts/lib/ublock-resource.mjs';
 
 const source = readFileSync('atomicttv/atomicttv.user.js', 'utf8');
+const { version } = JSON.parse(readFileSync('manifest.json', 'utf8'));
 const resource = readFileSync('atomicttv/atomicttv-ublock-origin.js', 'utf8');
 
 test('uBO scriptlet registers the original Twitch video ad identifier', () => {
@@ -38,7 +39,7 @@ test('parsed scriptlet initializes diagnostics and hooks on Twitch', () => {
   const events = [];
   const timers = [];
   const logs = [];
-  const location = new URL('https://www.twitch.tv/test_channel');
+  const location = new URL('https://www.twitch.tv/test_channel?sig=SYNTHETIC_SIGNATURE&token=SYNTHETIC_TOKEN');
   const realFetch = () => { throw new Error('Unexpected network request in startup test'); };
   const NativeWorker = class {};
   const window = {
@@ -54,6 +55,7 @@ test('parsed scriptlet initializes diagnostics and hooks on Twitch', () => {
       querySelector: () => null, querySelectorAll: () => [],
     },
     navigator: { userAgent: 'Chromium' },
+    GM_info: { script: { version: 'UNTRUSTED_PAGE_VALUE' } },
     history: { pushState() {}, replaceState() {} },
     localStorage: {
       getItem: (key) => storage.get(key) ?? null,
@@ -67,7 +69,17 @@ test('parsed scriptlet initializes diagnostics and hooks on Twitch', () => {
   runInNewContext(readUblockScriptlet(resource), context, { timeout: 1000 });
   assert.equal(window.atomicTTV, window.vaft2);
   assert.equal(typeof window.atomicTTV?.status, 'function');
-  assert.equal(window.atomicTTV.status().version, '1.0.2');
+  assert.equal(window.atomicTTV.status().version, version);
+  const report = JSON.stringify(window.atomicTTV.diagnostics());
+  assert.deepEqual(JSON.parse(report), {
+    schema: 1,
+    version,
+    playerFound: false,
+    workers: 0,
+    layers: { adManagerDeclined: false, adManagerAttempts: 1, adManagerRecoveries: 0 },
+    counters: { breaks: 0, reloads: 0, backupFailures: 0, recoveries: 0, deadPlayers: 0, continuityBreaks: 0 }
+  });
+  assert.doesNotMatch(report, /test_channel|SYNTHETIC_|https?:|subscription/i);
   assert.equal(window.__vaft2RealFetch, realFetch);
   assert.notEqual(window.fetch, realFetch);
   assert.notEqual(window.Worker, NativeWorker);
@@ -88,8 +100,8 @@ test('modern engine is included in the uBO variant, not legacy VAFT', () => {
 });
 
 test('source and resource reflect the same engine version and attribution', () => {
-  assert.ok(source.includes('// @version      1.0.2'));
-  assert.ok(resource.includes('// AtomicTTV 1.0.2 | uBlock Origin custom scriptlet'));
+  assert.ok(source.includes(`// @version      ${version}`));
+  assert.ok(resource.includes(`// AtomicTTV ${version} | uBlock Origin custom scriptlet`));
   const copyright = readFileSync('THIRD_PARTY_NOTICES.md', 'utf8');
   assert.match(copyright, /scamorza\/TwitchAdBlock/);
   assert.match(copyright, /pixeltris\/TwitchAdSolutions/);

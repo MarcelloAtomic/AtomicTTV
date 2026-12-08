@@ -50,10 +50,10 @@ Nur Twitch neu zu laden leert nicht den Scriptlet-Cache von uBlock Origin.
 3. Trage anschließend die AtomicTTV-URL aus Schritt 2 wieder ein und speichere erneut. uBO lädt bei einer Änderung dieses Werts die Ressourcen neu. Warte einige Sekunden auf den Download.
 4. Lade den Twitch-Tab mit **Strg+Umschalt+R** neu.
 
-Falls danach noch Version 1.0.1 gemeldet wird oder der alte Syntaxfehler bleibt, verwende für einen frischen Download einmal diese URL als AtomicTTV-Eintrag:
+Falls danach noch eine ältere Version gemeldet wird oder der alte Syntaxfehler bleibt, verwende für einen frischen Download einmal diese URL als AtomicTTV-Eintrag:
 
 ```text
-https://raw.githubusercontent.com/MarcelloAtomic/AtomicTTV/master/atomicttv/atomicttv-ublock-origin.js?v=1.0.2
+https://raw.githubusercontent.com/MarcelloAtomic/AtomicTTV/master/atomicttv/atomicttv-ublock-origin.js?v=1.0.3
 ```
 
 Der Zusatz wechselt den Cache-Schlüssel; die URL bleibt auf dem aktuellen `master`-Stand und fixiert keine alte Version.
@@ -74,9 +74,9 @@ Unter **Filterlisten** kannst du zusätzlich **Jetzt aktualisieren** verwenden. 
 })
 ```
 
-Bei erfolgreichem Start von 1.0.2: `version: "1.0.2"`, die drei Wahrheitswerte `true` und beide Versionsmarker `1000`.
+Bei erfolgreichem Start von 1.0.3: `version: "1.0.3"`, die drei Wahrheitswerte `true` und beide Versionsmarker `1000`.
 Die Marker gehören hier zur Konflikterkennung von AtomicTTV; ihr Vorhandensein bedeutet nicht, dass zusätzlich ein alter Blocker läuft.
-Die Meldung **`[VAFT2] v2 active -- 1.0.2`** bestätigt den Start. Sie beweist noch nicht, dass eine konkrete Werbeunterbrechung erfolgreich blockiert wird.
+Die Meldung **`[VAFT2] v2 active -- 1.0.3`** bestätigt den Start. Sie beweist noch nicht, dass eine konkrete Werbeunterbrechung erfolgreich blockiert wird.
 
 ### uBO-Logger prüfen
 
@@ -84,6 +84,16 @@ Die Meldung **`[VAFT2] v2 active -- 1.0.2`** bestätigt den Start. Sie beweist n
 2. Lade Twitch bei geöffnetem Logger neu und suche nach `twitch-videoad`.
 3. Der Eintrag `twitch.tv##+js(twitch-videoad)` bestätigt, dass uBO den Filter auf die Seite anwendet. Prüfe trotzdem die Startmeldung: Ein Logger-Eintrag allein beweist keine fehlerfreie Ausführung.
 4. Fehlt der Eintrag, prüfe den eingeschalteten uBO-Hauptschalter für Twitch, die aktivierten eigenen Filter und mögliche Ausnahmeregeln. Ändere nicht pauschal andere Blocker- oder Sicherheitseinstellungen.
+
+## Diagnosebericht teilen
+
+Wenn AtomicTTV geladen ist, öffne auf Twitch **F12 → Konsole** und rufe auf:
+
+```js
+JSON.stringify(window.atomicTTV?.diagnostics(), null, 2)
+```
+
+Der Bericht enthält die AtomicTTV-Version sowie Statusmerkmale und Zähler. Er enthält keine URLs, Tokens, Cookies, Kontonamen oder vollständige Konsolenlogs. Ergänze bei einer Fehlermeldung Browser, Installationsart und das sichtbare Problem. Wenn `undefined` erscheint, prüfe zuerst den [Start](#start-prüfen) und die geladene Version. Teile keine vollständigen Konsolen- oder Netzwerkprotokolle.
 
 ## Wenn etwas nicht funktioniert
 
