@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         AtomicTTV
 // @namespace    https://github.com/MarcelloAtomic/AtomicTTV
-// @version      1.0.4
+// @version      1.0.5
 // @description  AtomicTTV: experimental Twitch stream ad filtering with playback recovery
 // @updateURL    https://raw.githubusercontent.com/MarcelloAtomic/AtomicTTV/master/atomicttv/atomicttv.user.js
 // @downloadURL  https://raw.githubusercontent.com/MarcelloAtomic/AtomicTTV/master/atomicttv/atomicttv.user.js
@@ -12,7 +12,7 @@
 // @grant        none
 // ==/UserScript==
 
-// AtomicTTV 1.0.4 - based on scamorza/TwitchAdBlock 2.2.3 (upstream SHA a1453021869b43870e30fac4c384d09b60bef435)
+// AtomicTTV 1.0.5 - based on scamorza/TwitchAdBlock 2.2.3 (upstream SHA a1453021869b43870e30fac4c384d09b60bef435)
 // Original algorithm and historical contributions: pixeltris/TwitchAdSolutions (MIT).
 // See LICENSE and THIRD_PARTY_NOTICES.md. This script is not endorsed by Twitch.
 
@@ -130,7 +130,7 @@
     };
 
     const LEVELS = { debug: 10, info: 20, warn: 30, off: 99 };
-    const VERSION = '1.0.4';
+    const VERSION = '1.0.5';
     const seenOnce = new Map();
 
     function log(level, message) {
@@ -1152,7 +1152,7 @@
             adIframes: iframes.filter((s) => /amazon-adsystem|doubleclick|imasdk/.test(s)).length,
             iframeList: iframes,
             streamAd: State.adActive,
-            playerState: (() => { try { return getPlayer()?.player?.getState?.(); } catch { return null; } })(),
+            playerState: !video ? null : (() => { try { return getPlayer()?.player?.getState?.(); } catch { return null; } })(),
             pbyp: pbyp ? {
                 isShowing: pbyp.isShowing, showingMirrorPod: pbyp.isShowingMirrorPbyPAdPod,
                 status: pbyp.status, rollType: pbyp.rollType, adSessionID: pbyp.adSessionID,
@@ -2979,16 +2979,29 @@ installFetchHook();
     // the retry loop costs nothing while the bundle is still loading.
     startAdManagerDecline();
 
+    function wirePlayerIfMediaExists() {
+        // Looking for a React player walks the app tree on cache misses. There is
+        // nothing to wire until a video exists, so skip the walk on directory pages.
+        if (document.getElementsByTagName('video').length > 0) {
+            ensurePlayerWired();
+        }
+    }
+
     function onReady() {
-        ensurePlayerWired();
+        // Do not search the app tree synchronously before every navigation click.
+        // loadedmetadata does not bubble, so capture it at the document instead.
+        document.addEventListener('loadedmetadata', (event) => {
+            if (event.target?.localName === 'video') {
+                wirePlayerIfMediaExists();
+            }
+        }, true);
+        wirePlayerIfMediaExists();
         startStallCensus();
         startDeadPlayerWatch();
         startOverlayAdWatch();
-        // The player instance is replaced on every reload, and there is no event for that, so
-        // re-wire on the cheap signals we already get rather than polling for it.
-        document.addEventListener('click', () => ensurePlayerWired(), true);
+        // Keep a backstop for a player that gets replaced without a media event.
         setTimeout(function rewire() {
-            ensurePlayerWired();
+            wirePlayerIfMediaExists();
             setTimeout(rewire, 5000);
         }, 5000);
     }

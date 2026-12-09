@@ -1,5 +1,5 @@
 twitch-videoad.js text/javascript
-// AtomicTTV 1.0.4 | uBlock Origin custom scriptlet
+// AtomicTTV 1.0.5 | uBlock Origin custom scriptlet
 // Source: https://github.com/MarcelloAtomic/AtomicTTV/blob/master/atomicttv/atomicttv.user.js
 // Based on MIT licensed TwitchAdSolutions and scamorza/TwitchAdBlock; see THIRD_PARTY_NOTICES.md
 // No remote Javascript loaded at runtime. Requires uBlock Origin userResourcesLocation.
@@ -7,7 +7,7 @@ twitch-videoad.js text/javascript
 (function () {
     'use strict';
     if (!/(^|\.)twitch\.tv$/.test(document.location.hostname)) { return; }
-// AtomicTTV 1.0.4 - based on scamorza/TwitchAdBlock 2.2.3 (upstream SHA a1453021869b43870e30fac4c384d09b60bef435)
+// AtomicTTV 1.0.5 - based on scamorza/TwitchAdBlock 2.2.3 (upstream SHA a1453021869b43870e30fac4c384d09b60bef435)
 // Original algorithm and historical contributions: pixeltris/TwitchAdSolutions (MIT).
 // See LICENSE and THIRD_PARTY_NOTICES.md. This script is not endorsed by Twitch.
 // Same core trick as vaft: when a playlist carries ad markers, refetch the channel under a
@@ -110,7 +110,7 @@ twitch-videoad.js text/javascript
         CrossCheckAdEvents: true
     };
     const LEVELS = { debug: 10, info: 20, warn: 30, off: 99 };
-    const VERSION = '1.0.4';
+    const VERSION = '1.0.5';
     const seenOnce = new Map();
     function log(level, message) {
         if ((LEVELS[level] || 20) < (LEVELS[Config.LogLevel] || 20)) {
@@ -1073,7 +1073,7 @@ twitch-videoad.js text/javascript
             adIframes: iframes.filter((s) => /amazon-adsystem|doubleclick|imasdk/.test(s)).length,
             iframeList: iframes,
             streamAd: State.adActive,
-            playerState: (() => { try { return getPlayer()?.player?.getState?.(); } catch { return null; } })(),
+            playerState: !video ? null : (() => { try { return getPlayer()?.player?.getState?.(); } catch { return null; } })(),
             pbyp: pbyp ? {
                 isShowing: pbyp.isShowing, showingMirrorPod: pbyp.isShowingMirrorPbyPAdPod,
                 status: pbyp.status, rollType: pbyp.rollType, adSessionID: pbyp.adSessionID,
@@ -2784,16 +2784,28 @@ installFetchHook();
     // Not in onReady: the first ad request of a session can be issued before DOMContentLoaded, and
     // the retry loop costs nothing while the bundle is still loading.
     startAdManagerDecline();
+    function wirePlayerIfMediaExists() {
+        // Looking for a React player walks the app tree on cache misses. There is
+        // nothing to wire until a video exists, so skip the walk on directory pages.
+        if (document.getElementsByTagName('video').length > 0) {
+            ensurePlayerWired();
+        }
+    }
     function onReady() {
-        ensurePlayerWired();
+        // Do not search the app tree synchronously before every navigation click.
+        // loadedmetadata does not bubble, so capture it at the document instead.
+        document.addEventListener('loadedmetadata', (event) => {
+            if (event.target?.localName === 'video') {
+                wirePlayerIfMediaExists();
+            }
+        }, true);
+        wirePlayerIfMediaExists();
         startStallCensus();
         startDeadPlayerWatch();
         startOverlayAdWatch();
-        // The player instance is replaced on every reload, and there is no event for that, so
-        // re-wire on the cheap signals we already get rather than polling for it.
-        document.addEventListener('click', () => ensurePlayerWired(), true);
+        // Keep a backstop for a player that gets replaced without a media event.
         setTimeout(function rewire() {
-            ensurePlayerWired();
+            wirePlayerIfMediaExists();
             setTimeout(rewire, 5000);
         }, 5000);
     }

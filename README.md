@@ -33,7 +33,7 @@ twitch.tv##+js(twitch-videoad)
 **4. Ressource aktualisieren und Twitch neu laden**
 
 Beim Update von einer älteren AtomicTTV-Version folge dem kurzen [Ressourcen-Reset](docs/UBLOCK.md#ressource-neu-laden).
-Lade Twitch anschließend vollständig neu. Die aktuelle Version **1.0.4** verhindert, dass ein früherer Fensterwechsel eine spätere manuelle Pause aufhebt. Der [Diagnosebericht zum Teilen](docs/UBLOCK.md#diagnosebericht-teilen) bleibt verfügbar.
+Lade Twitch anschließend vollständig neu. Die aktuelle Version **1.0.5** entfernt die synchrone Player-Suche bei jedem Klick und wartet beim Start auf das Video. Der [Diagnosebericht zum Teilen](docs/UBLOCK.md#diagnosebericht-teilen) bleibt verfügbar.
 
 [**Script-URL öffnen**](https://raw.githubusercontent.com/MarcelloAtomic/AtomicTTV/master/atomicttv/atomicttv-ublock-origin.js) · [**Ausführliche Brave-Anleitung & Hilfe**](docs/UBLOCK.md)
 
