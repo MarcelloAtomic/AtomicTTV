@@ -53,7 +53,7 @@ Nur Twitch neu zu laden leert nicht den Scriptlet-Cache von uBlock Origin.
 Falls danach noch eine ältere Version gemeldet wird oder der alte Syntaxfehler bleibt, verwende für einen frischen Download einmal diese URL als AtomicTTV-Eintrag:
 
 ```text
-https://raw.githubusercontent.com/MarcelloAtomic/AtomicTTV/master/atomicttv/atomicttv-ublock-origin.js?v=1.0.5
+https://raw.githubusercontent.com/MarcelloAtomic/AtomicTTV/master/atomicttv/atomicttv-ublock-origin.js?v=1.0.6
 ```
 
 Der Zusatz wechselt den Cache-Schlüssel; die URL bleibt auf dem aktuellen `master`-Stand und fixiert keine alte Version.
@@ -74,9 +74,9 @@ Unter **Filterlisten** kannst du zusätzlich **Jetzt aktualisieren** verwenden. 
 })
 ```
 
-Bei erfolgreichem Start von 1.0.5: `version: "1.0.5"`, die drei Wahrheitswerte `true` und beide Versionsmarker `1000`.
+Bei erfolgreichem Start von 1.0.6: `version: "1.0.6"`, die drei Wahrheitswerte `true` und beide Versionsmarker `1000`.
 Die Marker gehören hier zur Konflikterkennung von AtomicTTV; ihr Vorhandensein bedeutet nicht, dass zusätzlich ein alter Blocker läuft.
-Die Meldung **`[VAFT2] v2 active -- 1.0.5`** bestätigt den Start. Sie beweist noch nicht, dass eine konkrete Werbeunterbrechung erfolgreich blockiert wird.
+Die Meldung **`[VAFT2] v2 active -- 1.0.6`** bestätigt den Start. Sie beweist noch nicht, dass eine konkrete Werbeunterbrechung erfolgreich blockiert wird.
 
 ### uBO-Logger prüfen
 
@@ -126,3 +126,7 @@ Bitte **keine Cookies, Header, Playback-Tokens oder vollständigen signierten St
 **Version 1.0.2:** Die uBO-Ressource enthält keine trennenden Leerzeilen mehr. Zuvor las uBO nur den Anfang der Funktion; `Unexpected token 'catch'` und fehlende `window.atomicTTV`-/`window.vaft2`-Objekte waren die Folge. Der Build und die Tests prüfen jetzt den tatsächlich eingelesenen Inhalt einschließlich Start und eingebettetem Worker.
 
 **Status:** Der Code wird automatisiert geprüft. Erfolgreiches Werbeblockieren im aktuellen Twitch-Player ist nicht garantiert.
+
+## Langer Ladekreis beim Streamstart
+
+Kann AtomicTTV beim Kanalstart innerhalb von etwa drei Sekunden kein abspielbares Fenster bereitstellen, bleibt für diesen Kanalbesuch die normale Twitch-Wiedergabe aktiv. Das kann Werbung einschließen. Beim Wechsel auf einen anderen Kanal startet AtomicTTV wieder wie gewohnt. Eine bereits laufende Wiedergabe wechselt nicht auf eine andere Zeitachse.

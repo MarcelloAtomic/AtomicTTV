@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         AtomicTTV
 // @namespace    https://github.com/MarcelloAtomic/AtomicTTV
-// @version      1.0.5
+// @version      1.0.6
 // @description  AtomicTTV: experimental Twitch stream ad filtering with playback recovery
 // @updateURL    https://raw.githubusercontent.com/MarcelloAtomic/AtomicTTV/master/atomicttv/atomicttv.user.js
 // @downloadURL  https://raw.githubusercontent.com/MarcelloAtomic/AtomicTTV/master/atomicttv/atomicttv.user.js
@@ -12,7 +12,7 @@
 // @grant        none
 // ==/UserScript==
 
-// AtomicTTV 1.0.5 - based on scamorza/TwitchAdBlock 2.2.3 (upstream SHA a1453021869b43870e30fac4c384d09b60bef435)
+// AtomicTTV 1.0.6 - based on scamorza/TwitchAdBlock 2.2.3 (upstream SHA a1453021869b43870e30fac4c384d09b60bef435)
 // Original algorithm and historical contributions: pixeltris/TwitchAdSolutions (MIT).
 // See LICENSE and THIRD_PARTY_NOTICES.md. This script is not endorsed by Twitch.
 
@@ -130,7 +130,7 @@
     };
 
     const LEVELS = { debug: 10, info: 20, warn: 30, off: 99 };
-    const VERSION = '1.0.5';
+    const VERSION = '1.0.6';
     const seenOnce = new Map();
 
     function log(level, message) {
@@ -1941,7 +1941,7 @@ function onMasterPlaylist(url, text, realFetch) {
     // opening the lane only when that arrives leaves a preroll -- which by definition lands on
     // an empty ledger -- with nothing to serve. Per player type, not per rung, so it costs one
     // token and one usher for the whole channel.
-    if (realFetch && CONFIG.backupPlayerTypes.length && !standBack[channel]) {
+    if (realFetch && CONFIG.backupPlayerTypes.length && !standBack[channel] && !stream.nativeStartup) {
         fetchBackupMaster(stream, CONFIG.backupPlayerTypes[0], realFetch)
             .catch(function () {});
     }
@@ -2307,12 +2307,13 @@ function laneFor(stream, url, realFetch) {
 // asking for the rendition. pickVariant enforces the codec family: a playlist the decoder cannot
 // swallow is worse than none.
 function laneOpenBackup(stream, url, lane, realFetch) {
-    if (lane.polling || Date.now() < lane.coldUntil) { return; }
+    if (stream.nativeStartup || lane.polling || Date.now() < lane.coldUntil) { return; }
     lane.polling = true;
     var types = CONFIG.backupPlayerTypes.slice();
     var want = stream.variants[url] || null;
 
     function attempt() {
+        if (stream.nativeStartup || stream.lanes[url] !== lane) { lane.polling = false; return; }
         if (!types.length) {
             wlogOnce('lane:' + url, 'warn', 'no backup lane for this rendition -- ads will pass,' +
                 ' retrying every ' + (LANE_RETRY_MS / 1000) + 's');
@@ -2342,7 +2343,7 @@ function laneOpenBackup(stream, url, lane, realFetch) {
     // body; once it is spent the lane stands down and reopens from the top rather than holding a
     // url that has stopped existing.
     function poll() {
-        if (Date.now() - lane.seen > LANE_HOT_MS) { lane.polling = false; return; }
+        if (stream.nativeStartup || stream.lanes[url] !== lane || Date.now() - lane.seen > LANE_HOT_MS) { lane.polling = false; return; }
         realFetch(lane.backupUrl)
             .then(function (r) { return r.status === 200 ? r.text() : null; })
             .then(function (t) {
@@ -2459,7 +2460,7 @@ function traceRequested(url) {
 
 function onMediaPlaylist(url, text, realFetch) {
     var stream = streamsByPlaylistUrl[url];
-    if (!stream) { return Promise.resolve(text); }
+    if (!stream || stream.nativeStartup) { return Promise.resolve(text); }
     if (standBack[stream.channel]) {
         // Read but never rewritten. One indexOf per poll is what turns a wrong stand-down from
         // silent into visible: the ledger is cold here, so this cannot save the break it sees --
@@ -2487,7 +2488,7 @@ function onMediaPlaylist(url, text, realFetch) {
 
     // Preferring 'main' keeps ordinary playback on the page's own session; the backup only fills
     // the live numbers the ad took away.
-    return laneServe(stream, lane, text, stitched, LANE_WAIT_MS);
+    return laneServe(stream, lane, text, stitched, LANE_WAIT_MS, stream.startupVisit);
 }
 
 // How long both sources may be quiet inside a break before it is bridged.
@@ -2530,10 +2531,11 @@ function laneBridge(lane, text) {
     return added;
 }
 
-// Never hand a stitched playlist over: its DATERANGEs light Twitch's own ad UI and its segments
-// are fetched and played. A preroll arrives on an empty ledger by definition, so when there is
-// nothing to serve yet the answer is to wait for the backup, not to pass the original through.
-function laneServe(stream, lane, text, stitched, budget) {
+// On a cold start, preserve Twitch's own playback if the initial window cannot be
+// constructed within the existing wait budget. Once a custom timeline has been
+// served, never switch back to native numbering mid-session.
+function laneServe(stream, lane, text, stitched, budget, visit) {
+    if (stream.nativeStartup || stream.startupVisit !== visit) { return Promise.resolve(text); }
     // The head the two real sources have reached. laneBridge carries it forward with the ledger,
     // so a stall is only ever cleared by main or the backup.
     if (lane.srcHead !== lane.ledger.last) {
@@ -2542,7 +2544,7 @@ function laneServe(stream, lane, text, stitched, budget) {
     }
     if (!stitched) {
         lane.bridged = 0;
-    } else if (lane.srcHeadAt && Date.now() - lane.srcHeadAt > LANE_STALL_MS) {
+    } else if (stream.servedMedia && lane.srcHeadAt && Date.now() - lane.srcHeadAt > LANE_STALL_MS) {
         if (laneBridge(lane, text)) {
             wlogOnce('lane:bridge:' + stream.channel, 'warn',
                 'no clean source for this break -- bridging it on the original, picture frozen');
@@ -2553,6 +2555,7 @@ function laneServe(stream, lane, text, stitched, budget) {
     // a hint main published just before the pod names a live number the pod has displaced.
     var out = servePlaylist(lane.ledger, lane.state, 'main', stitched ? 'backup' : 'main');
     if (out) {
+        stream.servedMedia = true;
         if (stitched && (out.used.backup || out.used.bridge)) {
             self.postMessage({ key: 'AdBlocked', channel: stream.channel,
                 playerType: out.used.backup ? lane.playerType : null,
@@ -2562,12 +2565,19 @@ function laneServe(stream, lane, text, stitched, budget) {
     }
     if (!stitched) { return Promise.resolve(text); }
     if (budget <= 0) {
+        if (!stream.servedMedia) {
+            stream.nativeStartup = true;
+            stream.adActive = false;
+            stream.lanes = {};
+            self.postMessage({ key: 'NativeStartupFallback', channel: stream.channel });
+            return Promise.resolve(text);
+        }
         wlogOnce('lane:starve:' + stream.channel, 'warn',
             'backup did not arrive in time -- serving the break stripped');
         return Promise.resolve(stripAds(text, stream));
     }
     return workerSleep(LANE_WAIT_STEP_MS).then(function () {
-        return laneServe(stream, lane, text, stitched, budget - LANE_WAIT_STEP_MS);
+        return laneServe(stream, lane, text, stitched, budget - LANE_WAIT_STEP_MS, visit);
     });
 }
 
@@ -2607,6 +2617,7 @@ function installFetchHook() {
         }
 
         if (url.endsWith('m3u8')) {
+            if (streamsByPlaylistUrl[url]?.nativeStartup) { return realFetch.apply(this, arguments); }
             return realFetch(url, options).then(function (response) {
                 if (response.status !== 200) { return response; }
                 return response.text()
@@ -2653,6 +2664,9 @@ self.addEventListener('message', function (e) {
         var left = data.value && streamsByChannel[data.value];
         if (left) {
             left.adActive = false;
+            left.nativeStartup = false;
+            left.servedMedia = false;
+            left.startupVisit = (left.startupVisit || 0) + 1;
             left.lanes = {};
             // traceLastRequest lives outside the stream, keyed by playlist url: release what
             // belonged to its renditions, or it stays attached to urls nobody will ask for again.
@@ -2794,6 +2808,16 @@ installFetchHook();
                                 ? 'serving a clean stream via ' + data.playerType +
                                     (data.resolution ? ' at ' + data.resolution : '')
                                 : 'no clean stream available, stripping ad segments');
+                            updateBanner();
+                            break;
+                        case 'NativeStartupFallback':
+                            if (data.channel !== Navigation.channel) { break; }
+                            State.adActive = false;
+                            State.activeBackupPlayerType = null;
+                            State.latencyAtBreak = null;
+                            State.depthAtBreak = null;
+                            clearOnce('blocking');
+                            log('info', 'startup timed out; using original Twitch playback for this channel visit');
                             updateBanner();
                             break;
                         case 'StandBackBroken':
