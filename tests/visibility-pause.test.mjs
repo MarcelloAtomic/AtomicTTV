@@ -12,8 +12,17 @@ const formats = {
 function simulate(source) {
   const handlers = new Map(), docHandlers = new Map();
   let tabHidden = false;
+  const timers = new Map();
+  let timerId = 0;
   function media() {
-    return { paused: false, ended: false, plays: 0, play() { this.plays++; this.paused = false; } };
+    const listeners = new Map();
+    return {
+      paused: false, ended: false, plays: 0, currentSrc: 'blob:stream', stalls: false,
+      play() { this.plays++; if (!this.stalls) this.paused = false; },
+      addEventListener(event, fn) { listeners.set(event, fn); },
+      removeEventListener(event, fn) { if (listeners.get(event) === fn) listeners.delete(event); },
+      dispatch(event) { listeners.get(event)?.(); }
+    };
   }
   let video = media();
   const location = new URL('https://www.twitch.tv/local_test');
@@ -35,10 +44,17 @@ function simulate(source) {
     navigator: { userAgent: 'Chromium' },
     history: { pushState() {}, replaceState() {} },
     localStorage: { getItem() { return null; }, setItem() {}, removeItem() {} },
-    setTimeout() {}, clearTimeout() {}, setInterval() {}, console: { log() {}, warn() {} }
+    setTimeout(fn, delay) { const id = ++timerId; if (delay === 2000) timers.set(id, fn); return id; },
+    clearTimeout(id) { timers.delete(id); }, setInterval() {}, console: { log() {}, warn() {} }
   }, { timeout: 1000 });
   return {
     get video() { return video; },
+    setChannel() { location.pathname = '/other_channel'; },
+    timerCount: () => timers.size,
+    tick() {
+      const queued = [...timers.entries()];
+      for (const [id, callback] of queued) if (timers.delete(id)) callback();
+    },
     replaceVideo() { video = media(); return video; },
     blur: () => handlers.get('blur')(),
     focus: () => handlers.get('focus')(),
@@ -78,6 +94,49 @@ for (const [format, source] of Object.entries(formats)) {
     assert.equal(s.video.plays, 1);
     s.video.paused = true;
     s.focus();
+    assert.equal(s.video.plays, 1);
+  });
+}
+
+for (const [format, source] of Object.entries(formats)) {
+  function stalledReturn() {
+    const s = simulate(source);
+    s.visibility(true);
+    s.video.stalls = s.video.paused = true;
+    s.visibility(false);
+    assert.equal(s.video.plays, 1);
+    return s;
+  }
+  test(format + ': an unchanged interrupted video gets just one bounded focus retry', () => {
+    const s = stalledReturn();
+    s.tick();
+    assert.equal(s.video.plays, 2);
+    s.tick();
+    assert.equal(s.video.plays, 2);
+  });
+  test(format + ': focus recovery never retries after playback or a later pause', () => {
+    for (const event of ['playing', 'pause']) {
+      const s = stalledReturn();
+      s.video.dispatch(event);
+      assert.equal(s.timerCount(), 0);
+      s.tick();
+      assert.equal(s.video.plays, 1);
+    }
+  });
+  test(format + ': focus recovery cannot transfer to another source, player or channel', () => {
+    for (const change of [s => s.video.currentSrc = 'blob:other', s => s.replaceVideo(), s => s.setChannel()]) {
+      const s = stalledReturn();
+      const old = s.video;
+      change(s);
+      s.tick();
+      assert.equal(old.plays, 1);
+      if (s.video !== old) assert.equal(s.video.plays, 0);
+    }
+  });
+  test(format + ': another window blur cancels the queued focus retry', () => {
+    const s = stalledReturn();
+    s.blur();
+    s.tick();
     assert.equal(s.video.plays, 1);
   });
 }

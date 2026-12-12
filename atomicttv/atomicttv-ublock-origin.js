@@ -1,5 +1,5 @@
 twitch-videoad.js text/javascript
-// AtomicTTV 1.0.6 | uBlock Origin custom scriptlet
+// AtomicTTV 1.0.7 | uBlock Origin custom scriptlet
 // Source: https://github.com/MarcelloAtomic/AtomicTTV/blob/master/atomicttv/atomicttv.user.js
 // Based on MIT licensed TwitchAdSolutions and scamorza/TwitchAdBlock; see THIRD_PARTY_NOTICES.md
 // No remote Javascript loaded at runtime. Requires uBlock Origin userResourcesLocation.
@@ -7,7 +7,7 @@ twitch-videoad.js text/javascript
 (function () {
     'use strict';
     if (!/(^|\.)twitch\.tv$/.test(document.location.hostname)) { return; }
-// AtomicTTV 1.0.6 - based on scamorza/TwitchAdBlock 2.2.3 (upstream SHA a1453021869b43870e30fac4c384d09b60bef435)
+// AtomicTTV 1.0.7 - based on scamorza/TwitchAdBlock 2.2.3 (upstream SHA a1453021869b43870e30fac4c384d09b60bef435)
 // Original algorithm and historical contributions: pixeltris/TwitchAdSolutions (MIT).
 // See LICENSE and THIRD_PARTY_NOTICES.md. This script is not endorsed by Twitch.
 // Same core trick as vaft: when a playlist carries ad markers, refetch the channel under a
@@ -110,7 +110,7 @@ twitch-videoad.js text/javascript
         CrossCheckAdEvents: true
     };
     const LEVELS = { debug: 10, info: 20, warn: 30, off: 99 };
-    const VERSION = '1.0.6';
+    const VERSION = '1.0.7';
     const seenOnce = new Map();
     function log(level, message) {
         if ((LEVELS[level] || 20) < (LEVELS[Config.LogLevel] || 20)) {
@@ -191,6 +191,7 @@ twitch-videoad.js text/javascript
         // A return consumes this snapshot even if no resume was needed. A later
         // focus event or a different media element must not inherit stale playback intent.
         const rememberPlayback = () => {
+            Visibility.cancelFocusRetry?.();
             const video = document.getElementsByTagName('video')[0];
             Visibility.resumeCandidate = video && !video.paused && !video.ended ? video : null;
         };
@@ -201,9 +202,11 @@ twitch-videoad.js text/javascript
             if (!Config.ResumeOnFocus || !video || previous !== video || !video.paused || video.ended) {
                 return;
             }
+            if (Config.RecoverBlockedPlayback) {
+                verifyFocusResume(video);
+            }
             const found = getPlayer();
             playPlayer(found?.video === video ? found.player : video, 'window focus');
-            verifyResumed(true);
         };
         const swallow = (e) => {
             // We run first and see the real event before swallowing it -- the only chance to
@@ -241,6 +244,7 @@ twitch-videoad.js text/javascript
     const Visibility = {
         installed: false,
         resumeCandidate: null,
+        cancelFocusRetry: null,
         isReallyHidden: () => false,
         allowNextVisibilityChange: false
     };
@@ -372,6 +376,31 @@ twitch-videoad.js text/javascript
                 log('debug', 'resume verification failed: ' + err);
             }
         }, RESUME_VERIFY_DELAY_MS);
+    }
+    // A window-focus retry belongs to exactly one video and one playback source.
+    // Once playback starts, pauses again, or starts changing source, let the viewer
+    // and browser take over. Never escalate a focus retry into a player reload.
+    function verifyFocusResume(video) {
+        Visibility.cancelFocusRetry?.();
+        const channel = location.pathname;
+        const source = video.currentSrc;
+        const lifecycleEvents = ['playing', 'pause', 'seeking', 'emptied'];
+        const cancel = () => {
+            clearTimeout(timer);
+            for (const event of lifecycleEvents) video.removeEventListener(event, cancel);
+            Visibility.cancelFocusRetry = null;
+        };
+        // Do not stockpile a retry for an element that has not acquired a source.
+        if (!source) return;
+        const timer = setTimeout(() => {
+            cancel();
+            if (Visibility.isReallyHidden() || channel !== location.pathname ||
+                document.getElementsByTagName('video')[0] !== video || video.currentSrc !== source ||
+                !video.paused || video.ended) return;
+            playPlayer(video, 'window focus retry');
+        }, RESUME_VERIFY_DELAY_MS);
+        Visibility.cancelFocusRetry = cancel;
+        for (const event of lifecycleEvents) video.addEventListener(event, cancel);
     }
     let listenersAttachedTo = null;
     function attachPlayerListeners(player) {
