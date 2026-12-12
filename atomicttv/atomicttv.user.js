@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         AtomicTTV
 // @namespace    https://github.com/MarcelloAtomic/AtomicTTV
-// @version      1.0.7
+// @version      1.0.8
 // @description  AtomicTTV: experimental Twitch stream ad filtering with playback recovery
 // @updateURL    https://raw.githubusercontent.com/MarcelloAtomic/AtomicTTV/master/atomicttv/atomicttv.user.js
 // @downloadURL  https://raw.githubusercontent.com/MarcelloAtomic/AtomicTTV/master/atomicttv/atomicttv.user.js
@@ -12,7 +12,7 @@
 // @grant        none
 // ==/UserScript==
 
-// AtomicTTV 1.0.7 - based on scamorza/TwitchAdBlock 2.2.3 (upstream SHA a1453021869b43870e30fac4c384d09b60bef435)
+// AtomicTTV 1.0.8 - based on scamorza/TwitchAdBlock 2.2.3 (upstream SHA a1453021869b43870e30fac4c384d09b60bef435)
 // Original algorithm and historical contributions: pixeltris/TwitchAdSolutions (MIT).
 // See LICENSE and THIRD_PARTY_NOTICES.md. This script is not endorsed by Twitch.
 
@@ -130,7 +130,7 @@
     };
 
     const LEVELS = { debug: 10, info: 20, warn: 30, off: 99 };
-    const VERSION = '1.0.7';
+    const VERSION = '1.0.8';
     const seenOnce = new Map();
 
     function log(level, message) {
@@ -165,12 +165,14 @@
         lastBackupFailure: null,
         workers: [],
         playerAdEvent: null,
+        nativeStartupFallback: false,
+        nativeStartupNotice: null,
         gqlTokenMode: 'persisted',
         // Channel we have stood back from, and the channel already asked about -- asking is once
         // per visit, so a negative answer is not re-sent on every playlist poll.
         subAdFree: null,
         subAskedFor: null,
-        counters: { breaks: 0, reloads: 0, backupFailures: 0, recoveries: 0, deadPlayers: 0, continuityBreaks: 0 }
+        counters: { breaks: 0, reloads: 0, backupFailures: 0, recoveries: 0, deadPlayers: 0, continuityBreaks: 0, nativeStartupFallbacks: 0 }
     };
 
     // Anything writing persistent state here also removes it: leaving the key behind when the
@@ -920,6 +922,7 @@
     }
 
     function updateBanner() {
+        updateNativeStartupNotice();
         if (!Config.ShowBanner) {
             // Swept, not just skipped: the switch can be flipped through window.vaft2.config with
             // the overlay already up.
@@ -975,6 +978,39 @@
         overlay.style.display = State.adActive ? 'block' : 'none';
     }
 
+    function updateNativeStartupNotice() {
+        const root = document.querySelector('.video-player');
+        if (!root) { return; }
+        let notice = root.querySelector('.atomicttv-native-start');
+        if (!Config.ShowBanner || State.nativeStartupNotice === null) {
+            notice?.remove();
+            return;
+        }
+        if (!notice) {
+            notice = document.createElement('span');
+            notice.className = 'atomicttv-native-start';
+            notice.setAttribute('role', 'status');
+            notice.style.cssText = 'position:absolute;top:8px;left:8px;padding:4px 8px;' +
+                'border-radius:4px;background:#18181b;color:white;pointer-events:none;z-index:2';
+            root.appendChild(notice);
+            notice.textContent = 'AtomicTTV: Normaler Twitch-Start';
+        }
+    }
+
+    function reportNativeStartup() {
+        if (State.nativeStartupFallback) { return; }
+        State.nativeStartupFallback = true;
+        State.counters.nativeStartupFallbacks++;
+        const notice = {};
+        State.nativeStartupNotice = notice;
+        updateNativeStartupNotice();
+        setTimeout(() => {
+            if (State.nativeStartupNotice !== notice) { return; }
+            State.nativeStartupNotice = null;
+            updateNativeStartupNotice();
+        }, 8000);
+    }
+
     // Switching channel replaces the stream without a reload, and the playlist that would report
     // the end of the break stops being polled. Nothing expires on its own.
     const Navigation = { channel: null, left: null };
@@ -1015,6 +1051,9 @@
     function resetForChannelChange(previous, next, how) {
         const carried = State.adActive;
         Navigation.left = previous;
+        State.nativeStartupFallback = false;
+        State.nativeStartupNotice = null;
+        document.querySelectorAll('.atomicttv-native-start').forEach((el) => { el.remove(); });
         State.adActive = false;
         State.adIsMidroll = false;
         State.activeBackupPlayerType = null;
@@ -2848,6 +2887,7 @@ installFetchHook();
                             State.depthAtBreak = null;
                             clearOnce('blocking');
                             log('info', 'startup timed out; using original Twitch playback for this channel visit');
+                            reportNativeStartup();
                             updateBanner();
                             break;
                         case 'StandBackBroken':
@@ -2951,6 +2991,7 @@ installFetchHook();
                 schema: 1,
                 version: VERSION,
                 playerFound: Boolean(getPlayer()?.player),
+                nativeStartupFallback: State.nativeStartupFallback,
                 workers: State.workers.length,
                 layers: {
                     adManagerDeclined: AdManager.applied === true,
@@ -2963,7 +3004,8 @@ installFetchHook();
                     backupFailures: State.counters.backupFailures,
                     recoveries: State.counters.recoveries,
                     deadPlayers: State.counters.deadPlayers,
-                    continuityBreaks: State.counters.continuityBreaks
+                    continuityBreaks: State.counters.continuityBreaks,
+                    nativeStartupFallbacks: State.counters.nativeStartupFallbacks
                 }
             };
         },

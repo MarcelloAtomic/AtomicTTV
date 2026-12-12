@@ -41,18 +41,32 @@ test('parsed scriptlet initializes diagnostics and hooks on Twitch', () => {
   const logs = [];
   const location = new URL('https://www.twitch.tv/test_channel?sig=SYNTHETIC_SIGNATURE&token=SYNTHETIC_TOKEN');
   const realFetch = () => { throw new Error('Unexpected network request in startup test'); };
-  const NativeWorker = class {};
+  const notices = [];
+  const root = {
+    querySelector: (selector) => notices.find(el => selector === '.' + el.className) ?? null,
+    appendChild: (element) => { if (element.className === 'atomicttv-native-start') notices.push(element); },
+  };
+  const NativeWorker = class {
+    addEventListener(event, handler) { if (event === 'message') this.receive = handler; }
+    postMessage() {}
+  };
   const window = {
     fetch: realFetch, Worker: NativeWorker,
     addEventListener: (name) => events.push(name),
   };
   window.self = window.top = window;
   const context = {
-    window, location, URL,
+    window, location, URL, Blob,
     document: {
       location, readyState: 'loading', visibilityState: 'visible',
       addEventListener: (name) => events.push(name),
-      querySelector: () => null, querySelectorAll: () => [],
+      querySelector: (selector) => selector === '.video-player' ? root : null,
+      querySelectorAll: (selector) => selector === '.atomicttv-native-start' ? [...notices] : [],
+      createElement: () => ({
+        style: {}, setAttribute() {},
+        querySelector: () => null,
+        remove() { notices.splice(notices.indexOf(this), 1); },
+      }),
     },
     navigator: { userAgent: 'Chromium' },
     GM_info: { script: { version: 'UNTRUSTED_PAGE_VALUE' } },
@@ -75,9 +89,10 @@ test('parsed scriptlet initializes diagnostics and hooks on Twitch', () => {
     schema: 1,
     version,
     playerFound: false,
+    nativeStartupFallback: false,
     workers: 0,
     layers: { adManagerDeclined: false, adManagerAttempts: 1, adManagerRecoveries: 0 },
-    counters: { breaks: 0, reloads: 0, backupFailures: 0, recoveries: 0, deadPlayers: 0, continuityBreaks: 0 }
+    counters: { breaks: 0, reloads: 0, backupFailures: 0, recoveries: 0, deadPlayers: 0, continuityBreaks: 0, nativeStartupFallbacks: 0 }
   });
   assert.doesNotMatch(report, /test_channel|SYNTHETIC_|https?:|subscription/i);
   assert.equal(window.__vaft2RealFetch, realFetch);
@@ -88,6 +103,35 @@ test('parsed scriptlet initializes diagnostics and hooks on Twitch', () => {
   assert.ok(events.includes('DOMContentLoaded'));
   assert.ok(logs.some((line) => line.startsWith('[VAFT2] v2 active -- ')));
   assert.ok(timers.length > 0);
+  const worker = new window.Worker('https://static.twitch.tv/player.js');
+  const fallback = (channel) => worker.receive({ data: { key: 'NativeStartupFallback', channel } });
+  fallback('other');
+  assert.equal(notices.length, 0);
+  fallback('test_channel');
+  fallback('test_channel');
+  assert.equal(notices.length, 1, 'a repeated event does not add a second notice');
+  assert.match(notices[0].textContent, /Normaler Twitch-Start/);
+  assert.equal(window.atomicTTV.diagnostics().nativeStartupFallback, true);
+  assert.equal(window.atomicTTV.diagnostics().counters.nativeStartupFallbacks, 1);
+  timers.find(({ delay }) => delay === 8000).fn();
+  assert.equal(notices.length, 0);
+  assert.equal(window.atomicTTV.diagnostics().nativeStartupFallback, true);
+  location.pathname = '/second_channel';
+  context.history.pushState();
+  assert.equal(window.atomicTTV.diagnostics().nativeStartupFallback, false);
+  fallback('test_channel');
+  assert.equal(notices.length, 0, 'old-channel messages do not display a notice');
+  fallback('second_channel');
+  assert.equal(notices.length, 1);
+  location.pathname = '/third_channel';
+  context.history.pushState();
+  assert.equal(notices.length, 0, 'navigating away removes a visible notice');
+  window.atomicTTV.banner({ ShowBanner: false });
+  fallback('third_channel');
+  assert.equal(notices.length, 0, 'disabled banners remain hidden');
+  assert.equal(window.atomicTTV.diagnostics().counters.nativeStartupFallbacks, 3);
+  assert.doesNotMatch(JSON.stringify(window.atomicTTV.diagnostics()), /test_channel|second_channel|third_channel|SYNTHETIC_|https?:/);
+
 });
 
 test('modern engine is included in the uBO variant, not legacy VAFT', () => {

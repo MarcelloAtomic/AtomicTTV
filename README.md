@@ -33,7 +33,7 @@ twitch.tv##+js(twitch-videoad)
 **4. Ressource aktualisieren und Twitch neu laden**
 
 Beim Update von einer älteren AtomicTTV-Version folge dem kurzen [Ressourcen-Reset](docs/UBLOCK.md#ressource-neu-laden).
-Lade Twitch anschließend vollständig neu. **1.0.7** begrenzt Wiederholungsversuche nach einem Tabwechsel auf dasselbe Video. Wenn die Wiedergabe bereits weiterlief oder du erneut pausierst, wird nicht erneut gestartet. Der Start-Fallback gibt beim blockierten Start nach etwa drei Sekunden an den normalen Twitch-Player zurück. Dabei kann Twitch Werbung zeigen. Der [Diagnosebericht zum Teilen](docs/UBLOCK.md#diagnosebericht-teilen) bleibt verfügbar.
+Lade Twitch anschließend vollständig neu. **1.0.8** zeigt beim Wechsel auf den normalen Twitch-Start kurz einen Hinweis, ohne die Filterung zu ändern. Seit **1.0.7** begrenzt AtomicTTV Wiederholungsversuche nach einem Tabwechsel auf dasselbe Video. Wenn die Wiedergabe bereits weiterlief oder du erneut pausierst, wird nicht erneut gestartet. Der Start-Fallback gibt beim blockierten Start nach etwa drei Sekunden an den normalen Twitch-Player zurück. Dabei kann Twitch Werbung zeigen. Der [Diagnosebericht zum Teilen](docs/UBLOCK.md#diagnosebericht-teilen) bleibt verfügbar.
 
 [**Script-URL öffnen**](https://raw.githubusercontent.com/MarcelloAtomic/AtomicTTV/master/atomicttv/atomicttv-ublock-origin.js) · [**Ausführliche Brave-Anleitung & Hilfe**](docs/UBLOCK.md)
 

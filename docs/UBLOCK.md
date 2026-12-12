@@ -53,7 +53,7 @@ Nur Twitch neu zu laden leert nicht den Scriptlet-Cache von uBlock Origin.
 Falls danach noch eine ältere Version gemeldet wird oder der alte Syntaxfehler bleibt, verwende für einen frischen Download einmal diese URL als AtomicTTV-Eintrag:
 
 ```text
-https://raw.githubusercontent.com/MarcelloAtomic/AtomicTTV/master/atomicttv/atomicttv-ublock-origin.js?v=1.0.7
+https://raw.githubusercontent.com/MarcelloAtomic/AtomicTTV/master/atomicttv/atomicttv-ublock-origin.js?v=1.0.8
 ```
 
 Der Zusatz wechselt den Cache-Schlüssel; die URL bleibt auf dem aktuellen `master`-Stand und fixiert keine alte Version.
@@ -74,9 +74,9 @@ Unter **Filterlisten** kannst du zusätzlich **Jetzt aktualisieren** verwenden. 
 })
 ```
 
-Bei erfolgreichem Start von 1.0.7: `version: "1.0.7"`, die drei Wahrheitswerte `true` und beide Versionsmarker `1000`.
+Bei erfolgreichem Start von 1.0.8: `version: "1.0.8"`, die drei Wahrheitswerte `true` und beide Versionsmarker `1000`.
 Die Marker gehören hier zur Konflikterkennung von AtomicTTV; ihr Vorhandensein bedeutet nicht, dass zusätzlich ein alter Blocker läuft.
-Die Meldung **`[VAFT2] v2 active -- 1.0.7`** bestätigt den Start. Sie beweist noch nicht, dass eine konkrete Werbeunterbrechung erfolgreich blockiert wird.
+Die Meldung **`[VAFT2] v2 active -- 1.0.8`** bestätigt den Start. Sie beweist noch nicht, dass eine konkrete Werbeunterbrechung erfolgreich blockiert wird.
 
 ### uBO-Logger prüfen
 
@@ -130,3 +130,5 @@ Bitte **keine Cookies, Header, Playback-Tokens oder vollständigen signierten St
 ## Langer Ladekreis beim Streamstart
 
 Kann AtomicTTV beim Kanalstart innerhalb von etwa drei Sekunden kein abspielbares Fenster bereitstellen, bleibt für diesen Kanalbesuch die normale Twitch-Wiedergabe aktiv. Das kann Werbung einschließen. Beim Wechsel auf einen anderen Kanal startet AtomicTTV wieder wie gewohnt. Eine bereits laufende Wiedergabe wechselt nicht auf eine andere Zeitachse.
+
+Seit 1.0.8 erscheint dabei für acht Sekunden **AtomicTTV: Normaler Twitch-Start**, sofern das Banner eingeschaltet und der Player sichtbar ist. Der teilbare Diagnosebericht enthält zusätzlich den Fallback-Status für den aktuellen Kanalbesuch und einen Zähler für den Tab. Wenn der Hinweis fehlt, beweist das allein weder, dass AtomicTTV geladen wurde, noch dass kein Fallback stattfand.
