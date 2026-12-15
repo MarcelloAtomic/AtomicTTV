@@ -74,7 +74,7 @@ Unter **Filterlisten** kannst du zusätzlich **Jetzt aktualisieren** verwenden. 
 })
 ```
 
-Bei erfolgreichem Start von 1.0.9: `version: "1.0.8"`, die drei Wahrheitswerte `true` und beide Versionsmarker `1000`.
+Bei erfolgreichem Start von 1.0.9: `version: "1.0.9"`, die drei Wahrheitswerte `true` und beide Versionsmarker `1000`.
 Die Marker gehören hier zur Konflikterkennung von AtomicTTV; ihr Vorhandensein bedeutet nicht, dass zusätzlich ein alter Blocker läuft.
 Die Meldung **`[VAFT2] v2 active -- 1.0.9`** bestätigt den Start. Sie beweist noch nicht, dass eine konkrete Werbeunterbrechung erfolgreich blockiert wird.
 
