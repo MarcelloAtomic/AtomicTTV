@@ -1,5 +1,5 @@
 twitch-videoad.js text/javascript
-// AtomicTTV 1.0.8 | uBlock Origin custom scriptlet
+// AtomicTTV 1.0.9 | uBlock Origin custom scriptlet
 // Source: https://github.com/MarcelloAtomic/AtomicTTV/blob/master/atomicttv/atomicttv.user.js
 // Based on MIT licensed TwitchAdSolutions and scamorza/TwitchAdBlock; see THIRD_PARTY_NOTICES.md
 // No remote Javascript loaded at runtime. Requires uBlock Origin userResourcesLocation.
@@ -7,7 +7,7 @@ twitch-videoad.js text/javascript
 (function () {
     'use strict';
     if (!/(^|\.)twitch\.tv$/.test(document.location.hostname)) { return; }
-// AtomicTTV 1.0.8 - based on scamorza/TwitchAdBlock 2.2.3 (upstream SHA a1453021869b43870e30fac4c384d09b60bef435)
+// AtomicTTV 1.0.9 - based on scamorza/TwitchAdBlock 2.2.3 (upstream SHA a1453021869b43870e30fac4c384d09b60bef435)
 // Original algorithm and historical contributions: pixeltris/TwitchAdSolutions (MIT).
 // See LICENSE and THIRD_PARTY_NOTICES.md. This script is not endorsed by Twitch.
 // Same core trick as vaft: when a playlist carries ad markers, refetch the channel under a
@@ -110,7 +110,7 @@ twitch-videoad.js text/javascript
         CrossCheckAdEvents: true
     };
     const LEVELS = { debug: 10, info: 20, warn: 30, off: 99 };
-    const VERSION = '1.0.8';
+    const VERSION = '1.0.9';
     const seenOnce = new Map();
     function log(level, message) {
         if ((LEVELS[level] || 20) < (LEVELS[Config.LogLevel] || 20)) {
@@ -215,6 +215,7 @@ twitch-videoad.js text/javascript
             // notice the window going away or coming back.
             const reallyHidden = Visibility.isReallyHidden();
             if (reallyHidden) {
+                Visibility.onHidden?.();
                 rememberPlayback();
             } else {
                 finishReturn();
@@ -247,7 +248,8 @@ twitch-videoad.js text/javascript
         installed: false,
         resumeCandidate: null,
         cancelFocusRetry: null,
-        isReallyHidden: () => false,
+        isReallyHidden: () => document.hidden === true,
+        onHidden: null,
         allowNextVisibilityChange: false
     };
     function findReactNode(root, predicate) {
@@ -745,7 +747,7 @@ twitch-videoad.js text/javascript
         playPlayer(found.player, 'pause/play');
         verifyResumed(true);
     }
-    // Coarse and off by default: player-core already recovers shallow underruns. The only gap
+    // Player-core already recovers shallow underruns. The only gap
     // worth covering is a player frozen long enough that nobody is coming for it.
     // The player is not stalled: it is gone outright, and player-core does not retry.
     // Held before acting: the same signature appears for a second or two during any ordinary
@@ -758,8 +760,22 @@ twitch-videoad.js text/javascript
         let everHealthy = false;
         let deadSince = 0;
         let reported = false;
+        let path = location.pathname;
+        const resetEvidence = () => { deadSince = 0; reported = false; };
+        Visibility.onHidden = resetEvidence;
+        if (!Visibility.installed) {
+            document.addEventListener('visibilitychange', () => {
+                if (Visibility.isReallyHidden()) { resetEvidence(); }
+            });
+        }
         setInterval(() => {
             try {
+                if (location.pathname !== path) {
+                    path = location.pathname;
+                    everHealthy = false;
+                    resetEvidence();
+                }
+                if (Visibility.isReallyHidden()) { resetEvidence(); return; }
                 if (!mediaIsTornDown()) {
                     // One healthy sample licenses the watcher: without it a destroyed player and a
                     // page still loading look the same.
